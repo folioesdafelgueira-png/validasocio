@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Validação de Sócios</title>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+
+*{
+    box-sizing:border-box;
+}
+
+body{
+    margin:0;
+    padding:25px;
+    background:#f2f5f7;
+    font-family:Arial,Helvetica,sans-serif;
+}
+
+.card{
+
+    max-width:430px;
+    margin:auto;
+    background:white;
+    border-radius:18px;
+    padding:30px;
+    box-shadow:0 8px 25px rgba(0,0,0,.15);
+
+}
+
+.logo{
+
+    text-align:center;
+    font-size:34px;
+    margin-bottom:8px;
+
+}
+
+h2{
+
+    text-align:center;
+    margin:5px 0;
+
+}
+
+.sub{
+
+    text-align:center;
+    color:#666;
+    margin-bottom:25px;
+
+}
+
+input{
+
+    width:100%;
+    padding:14px;
+    font-size:20px;
+    border-radius:10px;
+    border:1px solid #bbb;
+    outline:none;
+
+}
+
+input:focus{
+
+    border-color:#1976d2;
+
+}
+
+button{
+
+    width:100%;
+    padding:14px;
+    margin-top:12px;
+    border:0;
+    border-radius:10px;
+    font-size:17px;
+    cursor:pointer;
+    transition:.2s;
+
+}
+
+#validar{
+
+    background:#1976d2;
+    color:white;
+
+}
+
+#validar:hover{
+
+    background:#1259a8;
+
+}
+
+#scanQR{
+
+    background:#198754;
+    color:white;
+
+}
+
+#scanQR:hover{
+
+    background:#13663f;
+
+}
+
+#reader{
+
+    display:none;
+    margin-top:20px;
+
+}
+
+#resultado{
+
+    display:none;
+    margin-top:20px;
+    border-radius:12px;
+    padding:20px;
+    text-align:center;
+
+}
+
+.ok{
+
+    background:#d1e7dd;
+    color:#0f5132;
+
+}
+
+.erro{
+
+    background:#f8d7da;
+    color:#842029;
+
+}
+
+.info{
+
+    background:#cff4fc;
+    color:#055160;
+
+}
+
+.loading{
+
+    background:#fff3cd;
+    color:#664d03;
+
+}
+
+.nome{
+
+    font-size:24px;
+    font-weight:bold;
+    margin:15px 0;
+
+}
+
+.estado{
+
+    font-size:22px;
+    font-weight:bold;
+    margin-bottom:15px;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="card">
+
+<div class="logo">
+
+🎭
+
+</div>
+
+<h2>Foliões da Felgueira</h2>
+
+<div class="sub">
+
+Validação de Sócios
+
+</div>
+
+<input
+id="numero"
+type="text"
+placeholder="Número de Sócio">
+
+<button id="validar">
+
+VALIDAR
+
+</button>
+
+<button id="scanQR">
+
+📷 Ler QR Code
+
+</button>
+
+<div id="reader"></div>
+
+<div id="resultado"></div>
+
+</div>
+<script>
+
+
+const numero=document.getElementById("numero");
+const btnValidar=document.getElementById("validar");
+const btnQR=document.getElementById("scanQR");
+const resultado=document.getElementById("resultado");
+const reader=document.getElementById("reader");
+
+numero.addEventListener("keypress",function(e){
+    if(e.key==="Enter"){
+        validar();
+    }
+});
+
+btnValidar.addEventListener("click",validar);
+btnQR.addEventListener("click",abrirQR);
+
+async function validar(){
+
+    const socio = numero.value.trim();
+
+    if(!socio){
+
+        mostrar("info","⚠️ Introduza o número de sócio.");
+        return;
+
+    }
+
+    btnValidar.disabled = true;
+
+    mostrar("loading","⏳ A validar...");
+
+    google.script.run
+
+        .withSuccessHandler(function(dados){
+
+            btnValidar.disabled = false;
+
+            if(!dados.sucesso){
+
+                mostrar("erro","❌ " + dados.mensagem);
+                return;
+
+            }
+
+            if(!dados.encontrado){
+
+                mostrar("erro","❌ Sócio não encontrado");
+                return;
+
+            }
+
+            if(dados.valido){
+
+                resultado.className = "ok";
+                resultado.style.display = "block";
+
+                resultado.innerHTML = `
+                    <div class="estado">🟢 SÓCIO VÁLIDO</div>
+
+                    <div class="nome">${dados.nome}</div>
+
+                    <p><strong>Nº Sócio:</strong> ${dados.numero}</p>
+
+                    <p><strong>Quota:</strong> Regularizada</p>
+
+                    <p><strong>Validade:</strong> ${dados.validade}</p>
+                `;
+
+            }else{
+
+                resultado.className = "erro";
+                resultado.style.display = "block";
+
+                resultado.innerHTML = `
+                    <div class="estado">🔴 SÓCIO NÃO VÁLIDO</div>
+
+                    <div class="nome">${dados.nome}</div>
+
+                    <p>${dados.mensagem}</p>
+                `;
+
+            }
+
+        })
+
+        .withFailureHandler(function(err){
+
+            btnValidar.disabled = false;
+
+            mostrar("erro","❌ Erro de comunicação.");
+
+            console.error(err);
+
+        })
+
+        .validarSocio(socio);
+
+}
+function mostrar(classe,texto){
+
+    resultado.className=classe;
+    resultado.style.display="block";
+    resultado.innerHTML=texto;
+
+}
+
+let scanner=null;
+
+async function abrirQR(){
+
+    reader.style.display = "block";
+
+    btnQR.disabled = true;
+    btnQR.innerHTML = "📷 A abrir câmara...";
+
+    try{
+
+        const cameras = await Html5Qrcode.getCameras();
+
+        if(!cameras || cameras.length === 0){
+            throw "Nenhuma câmara encontrada";
+        }
+
+        let cameraId = cameras[0].id;
+
+        // Tenta escolher a traseira
+        const traseira = cameras.find(c =>
+            c.label.toLowerCase().includes("back") ||
+            c.label.toLowerCase().includes("rear") ||
+            c.label.toLowerCase().includes("traseira")
+        );
+
+        if(traseira){
+            cameraId = traseira.id;
+        }
+
+        scanner = new Html5Qrcode("reader");
+
+        await scanner.start(
+
+            cameraId,
+
+            {
+                fps:10,
+                qrbox:{width:250,height:250}
+            },
+
+            function(decodedText){
+
+                numero.value = decodedText.trim();
+
+                scanner.stop().then(function(){
+
+                    reader.innerHTML = "";
+                    reader.style.display = "none";
+
+                    btnQR.disabled = false;
+                    btnQR.innerHTML = "📷 Ler QR Code";
+
+                    validar();
+
+                });
+
+            }
+
+        );
+
+    }catch(err){
+
+        btnQR.disabled = false;
+        btnQR.innerHTML = "📷 Ler QR Code";
+
+        reader.style.display = "none";
+
+        alert("Erro ao abrir a câmara.");
+
+        console.log(err);
+
+    }
+
+}
+
+</script>
+
+</body>
+</html>
